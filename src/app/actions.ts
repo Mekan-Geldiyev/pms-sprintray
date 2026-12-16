@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { extractOpportunities } from "@/lib/extract";
+import { APPLIANCES, type ApplianceKey } from "@/lib/config";
+import { NEXT_STATUS } from "@/lib/queue";
 
 // NOTE: no auth in this demo (out of scope per CLAUDE.md). A real PMS would
 // check the user's session and practice membership in every action.
@@ -102,10 +104,70 @@ export async function decideOpportunity(
   decision: "accepted" | "dismissed" | "pending",
 ): Promise<void> {
   if (!["accepted", "dismissed", "pending"].includes(decision)) return;
-  const opp = await db.opportunity.update({
+
+  const opp = await db.opportunity.findUnique({
     where: { id: opportunityId },
-    data: { status: decision, decidedAt: decision === "pending" ? null : new Date() },
+    include: { printJob: true },
   });
+  if (!opp) return;
+
+  // Once printing has started the appliance exists; undoing would orphan it.
+  if (opp.printJob && opp.printJob.status !== "queued") return;
+
+  const ops = [];
+  if (decision === "accepted" && !opp.printJob) {
+    const appliance = APPLIANCES[opp.appliance as ApplianceKey];
+    if (!appliance) return;
+    ops.push(
+      db.printJob.create({
+        data: {
+          opportunityId: opp.id,
+          patientId: opp.patientId,
+          appliance: opp.appliance,
+          printMinutes: appliance.printMinutes,
+          postMinutes: appliance.postMinutes,
+        },
+      }),
+    );
+  } else if (decision !== "accepted" && opp.printJob) {
+    ops.push(db.printJob.delete({ where: { id: opp.printJob.id } }));
+  }
+  ops.push(
+    db.opportunity.update({
+      where: { id: opportunityId },
+      data: { status: decision, decidedAt: decision === "pending" ? null : new Date() },
+    }),
+  );
+  await db.$transaction(ops);
+
   revalidatePath(`/patients/${opp.patientId}`);
   revalidatePath("/");
+  revalidatePath("/print-queue");
+}
+
+/** Move a print job to its next stage: queued -> printing -> wash & cure -> ready. */
+export async function advancePrintJob(jobId: string): Promise<void> {
+  const job = await db.printJob.findUnique({ where: { id: jobId } });
+  if (!job) return;
+  const next = NEXT_STATUS[job.status];
+  if (!next) return;
+
+  const now = new Date();
+  if (next === "printing") {
+    // One printer: don't start a second job while another is on the build plate.
+    const busy = await db.printJob.count({ where: { status: "printing" } });
+    if (busy > 0) return;
+  }
+  await db.printJob.update({
+    where: { id: jobId },
+    data: {
+      status: next,
+      ...(next === "printing" && { startedAt: now }),
+      ...(next === "post_processing" && { printDoneAt: now }),
+      ...(next === "ready" && { readyAt: now }),
+    },
+  });
+
+  revalidatePath("/print-queue");
+  revalidatePath(`/patients/${job.patientId}`);
 }

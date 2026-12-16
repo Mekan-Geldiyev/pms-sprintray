@@ -133,6 +133,7 @@ function daysAgo(n: number): Date {
 }
 
 async function main() {
+  await db.printJob.deleteMany();
   await db.opportunity.deleteMany();
   await db.clinicalNote.deleteMany();
   await db.patient.deleteMany();

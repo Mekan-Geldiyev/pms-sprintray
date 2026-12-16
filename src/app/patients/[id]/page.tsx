@@ -6,6 +6,7 @@ import { MIN_CONFIDENCE_TO_SHOW } from "@/lib/config";
 import { NoteBox } from "@/components/NoteBox";
 import { OpportunityCard } from "@/components/OpportunityCard";
 import { ReanalyzeButton } from "@/components/ReanalyzeButton";
+import { estimateQueue } from "@/lib/queue";
 
 export default function PatientPage({ params }: PageProps<"/patients/[id]">) {
   return (
@@ -35,11 +36,15 @@ async function PatientChart({ params }: { params: Promise<{ id: string }> }) {
     include: {
       notes: {
         orderBy: { createdAt: "desc" },
-        include: { opportunities: { orderBy: { confidence: "desc" } } },
+        include: { opportunities: { orderBy: { confidence: "desc" }, include: { printJob: true } } },
       },
     },
   });
   if (!patient) notFound();
+
+  // Ready-time estimates depend on everything else in the printer queue.
+  const activeJobs = await db.printJob.findMany({ where: { status: { not: "ready" } } });
+  const estimates = estimateQueue(activeJobs, new Date());
 
   const allOpps = patient.notes.flatMap((n) => n.opportunities);
   const toReview = allOpps.filter((o) => o.status === "pending" && o.confidence >= MIN_CONFIDENCE_TO_SHOW);
@@ -79,10 +84,27 @@ async function PatientChart({ params }: { params: Promise<{ id: string }> }) {
           <h2 className="text-lg font-semibold">
             Accepted <span className="text-slate-400">({accepted.length})</span>
           </h2>
-          <p className="text-sm text-slate-600">These become print jobs once scheduling is built.</p>
+          <p className="text-sm text-slate-600">
+            Each accepted item is a job in the{" "}
+            <Link href="/print-queue" className="text-blue-700 hover:underline">
+              print queue
+            </Link>
+            .
+          </p>
           <div className="grid gap-3">
             {accepted.map((o) => (
-              <OpportunityCard key={o.id} opp={o} />
+              <OpportunityCard
+                key={o.id}
+                opp={o}
+                job={
+                  o.printJob
+                    ? {
+                        status: o.printJob.status,
+                        readyAt: o.printJob.readyAt ?? estimates.get(o.printJob.id)?.readyAt ?? null,
+                      }
+                    : undefined
+                }
+              />
             ))}
           </div>
         </section>

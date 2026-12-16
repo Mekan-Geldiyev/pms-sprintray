@@ -20,6 +20,7 @@ model Patient {
   createdAt     DateTime        @default(now())
   notes         ClinicalNote[]
   opportunities Opportunity[]
+  printJobs     PrintJob[]
 }
 
 model ClinicalNote {
@@ -52,6 +53,29 @@ model Opportunity {
   status      String       @default("pending")
   createdAt   DateTime     @default(now())
   decidedAt   DateTime?
+  printJob    PrintJob?
 
   @@index([patientId, status])
+}
+
+// One appliance to make on the practice's (single) printer. Created when a
+// clinician accepts an opportunity.
+model PrintJob {
+  id            String      @id @default(cuid())
+  opportunityId String      @unique
+  opportunity   Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  patientId     String
+  patient       Patient     @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  appliance     String
+  // Copied from APPLIANCES at creation, so later table edits don't rewrite history.
+  printMinutes  Int
+  postMinutes   Int
+  // queued | printing | post_processing | ready
+  status        String      @default("queued")
+  queuedAt      DateTime    @default(now())
+  startedAt     DateTime?
+  printDoneAt   DateTime?
+  readyAt       DateTime?
+
+  @@index([status, queuedAt])
 }

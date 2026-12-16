@@ -18,14 +18,21 @@ All patient data is synthetic. There is no real PHI in this project.
 - Quotes are checked against the note text; anything Claude can't back with a real quote is dropped
 - Accept / dismiss / undo for each opportunity
 - "Find printable treatment" on existing notes (e.g. the seeded ones)
+- Accepting an opportunity creates a **print job** sized from the appliance table
+  (print minutes + wash & cure minutes). Undo removes the job while it's still queued;
+  once printing starts it can't be undone.
+- **Print queue** page: one printer, first in first out. Jobs move
+  queued → printing → wash & cure → ready to seat. Wash & cure runs off the printer,
+  so it overlaps with the next print. Each job shows an estimated print window and
+  ready time (`src/lib/queue.ts`, a pure function the scheduler will reuse).
 
 The extraction prompt and the appliance → print-time table are in one file:
 [`src/lib/config.ts`](src/lib/config.ts).
 
 ## Not built yet (from CLAUDE.md)
 
-Print jobs from accepted opportunities, the day schedule with the printer queue,
-same-day slot checking, and the unscheduled-treatment list.
+The day schedule next to the printer queue, same-day slot checking, and the
+unscheduled-treatment list.
 
 ## Run it
 

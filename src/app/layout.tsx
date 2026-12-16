@@ -17,9 +17,17 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full flex flex-col bg-slate-50 text-slate-900">
         <header className="border-b border-slate-200 bg-white">
           <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-3">
-            <Link href="/" className="font-semibold tracking-tight">
-              PrintChart
-            </Link>
+            <nav className="flex items-center gap-6">
+              <Link href="/" className="font-semibold tracking-tight">
+                PrintChart
+              </Link>
+              <Link href="/" className="text-sm text-slate-600 hover:text-slate-900">
+                Patients
+              </Link>
+              <Link href="/print-queue" className="text-sm text-slate-600 hover:text-slate-900">
+                Print queue
+              </Link>
+            </nav>
             <span className="rounded bg-amber-100 px-2 py-0.5 text-xs text-amber-900">
               Demo: synthetic patients only
             </span>

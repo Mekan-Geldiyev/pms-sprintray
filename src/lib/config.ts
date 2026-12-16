@@ -85,3 +85,6 @@ Rules:
 export function buildExtractionUserMessage(note: string): string {
   return `Clinical note:\n<note>\n${note}\n</note>\n\nList the printable opportunities in this note.`;
 }
+
+/** All times in the UI are shown in the practice's time zone. */
+export const PRACTICE_TIMEZONE = "America/Los_Angeles";

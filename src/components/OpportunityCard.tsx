@@ -1,5 +1,7 @@
 import { decideOpportunity } from "@/app/actions";
 import { APPLIANCES, totalMinutes, type ApplianceKey } from "@/lib/config";
+import { fmtTime } from "@/lib/format";
+import { StatusBadge } from "@/components/StatusBadge";
 
 type Opp = {
   id: string;
@@ -10,11 +12,13 @@ type Opp = {
   status: string;
 };
 
+export type JobInfo = { status: string; readyAt: Date | null };
+
 function applianceInfo(key: string) {
   return key in APPLIANCES ? APPLIANCES[key as ApplianceKey] : null;
 }
 
-export function OpportunityCard({ opp }: { opp: Opp }) {
+export function OpportunityCard({ opp, job }: { opp: Opp; job?: JobInfo }) {
   const info = applianceInfo(opp.appliance);
   const pct = Math.round(opp.confidence * 100);
   const tone =
@@ -43,6 +47,17 @@ export function OpportunityCard({ opp }: { opp: Opp }) {
       <blockquote className="mt-2 border-l-2 border-slate-300 pl-3 text-sm italic text-slate-600">
         “{opp.sourceQuote}”
       </blockquote>
+      {job && (
+        <div className="mt-3 flex items-center gap-2 text-sm">
+          <span className="text-slate-500">Print job:</span>
+          <StatusBadge status={job.status} />
+          {job.readyAt && (
+            <span className="text-slate-600">
+              {job.status === "ready" ? "ready since" : "est. ready"} {fmtTime(job.readyAt)}
+            </span>
+          )}
+        </div>
+      )}
       <div className="mt-3 flex gap-2">
         {opp.status === "pending" ? (
           <>
@@ -57,6 +72,8 @@ export function OpportunityCard({ opp }: { opp: Opp }) {
               </button>
             </form>
           </>
+        ) : job && job.status !== "queued" ? (
+          <span className="text-xs text-slate-500">Printing has started, so this can&apos;t be undone.</span>
         ) : (
           <form action={decideOpportunity.bind(null, opp.id, "pending")}>
             <button className="text-xs text-blue-700 hover:underline">Undo</button>
