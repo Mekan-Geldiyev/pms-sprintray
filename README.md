@@ -24,15 +24,28 @@ All patient data is synthetic. There is no real PHI in this project.
 - **Print queue** page: one printer, first in first out. Jobs move
   queued → printing → wash & cure → ready to seat. Wash & cure runs off the printer,
   so it overlaps with the next print. Each job shows an estimated print window and
-  ready time (`src/lib/queue.ts`, a pure function the scheduler will reuse).
+  ready time (`src/lib/queue.ts`, a pure function the scheduler reuses).
+- **Day schedule** (`/schedule`): chairs side by side with a printer lane and a
+  wash & cure lane, with a now-line and day navigation. Seed data fills today and
+  tomorrow with ordinary visits so the day looks real.
+- **Printer-aware booking**: each accepted print job gets a "Book seat appointment"
+  form showing the earliest valid slot. A slot is accepted only if the chair is free,
+  it fits clinic hours, and the appliance will be ready (queue estimate + 10 min
+  buffer) before the patient sits down. Otherwise the next valid slot is offered as
+  one click. Dentures are never seated the day they print.
+- **At-risk warnings**: if the queue slips after booking (a print runs long), the
+  seat appointment turns red on the schedule and the patient page.
+
+Booking rules are pure functions in `src/lib/slots.ts`; clinic hours, chairs, seat
+durations and the buffer are in `src/lib/config.ts`. Run `npm test` for the unit
+tests (time zones, slot rules, queue estimates).
 
 The extraction prompt and the appliance → print-time table are in one file:
 [`src/lib/config.ts`](src/lib/config.ts).
 
 ## Not built yet (from CLAUDE.md)
 
-The day schedule next to the printer queue, same-day slot checking, and the
-unscheduled-treatment list.
+The unscheduled-treatment list (accepted opportunities with no seat appointment).
 
 ## Run it
 
@@ -43,7 +56,8 @@ npm run db:setup        # create the SQLite DB and seed synthetic patients
 npm run dev
 ```
 
-`npm run db:setup` can be re-run at any time; the seed clears and re-creates the demo data.
+`npm run db:setup` can be re-run at any time; the seed clears and re-creates the demo data,
+including today's and tomorrow's appointments (re-run it on a new day for a fresh schedule).
 
 ## Stack
 

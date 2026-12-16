@@ -18,7 +18,16 @@ function applianceInfo(key: string) {
   return key in APPLIANCES ? APPLIANCES[key as ApplianceKey] : null;
 }
 
-export function OpportunityCard({ opp, job }: { opp: Opp; job?: JobInfo }) {
+export function OpportunityCard({
+  opp,
+  job,
+  children,
+}: {
+  opp: Opp;
+  job?: JobInfo;
+  /** Extra content under the job line, e.g. the seat appointment section. */
+  children?: React.ReactNode;
+}) {
   const info = applianceInfo(opp.appliance);
   const pct = Math.round(opp.confidence * 100);
   const tone =
@@ -58,6 +67,7 @@ export function OpportunityCard({ opp, job }: { opp: Opp; job?: JobInfo }) {
           )}
         </div>
       )}
+      {children}
       <div className="mt-3 flex gap-2">
         {opp.status === "pending" ? (
           <>

@@ -24,6 +24,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               <Link href="/" className="text-sm text-slate-600 hover:text-slate-900">
                 Patients
               </Link>
+              <Link href="/schedule" className="text-sm text-slate-600 hover:text-slate-900">
+                Schedule
+              </Link>
               <Link href="/print-queue" className="text-sm text-slate-600 hover:text-slate-900">
                 Print queue
               </Link>

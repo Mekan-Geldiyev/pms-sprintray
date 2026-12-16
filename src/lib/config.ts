@@ -6,40 +6,48 @@
  *
  * Times are rough demo estimates for a single unit on a chairside printer,
  * not SprintRay specs. printMinutes = time on the build plate;
- * postMinutes = wash + dry + cure (and any glaze/polish) before it can be seated.
+ * postMinutes = wash + dry + cure (and any glaze/polish) before it can be seated;
+ * seatMinutes = chair time for the visit that delivers it (for a surgical
+ * guide, the implant surgery itself).
  */
 export const APPLIANCES = {
   night_guard: {
+    seatMinutes: 20,
     label: "Night guard",
     printMinutes: 55,
     postMinutes: 25,
     sameDayEligible: true,
   },
   same_day_crown: {
+    seatMinutes: 45,
     label: "Same-day crown",
     printMinutes: 25,
     postMinutes: 20,
     sameDayEligible: true,
   },
   sports_guard: {
+    seatMinutes: 20,
     label: "Sports guard",
     printMinutes: 60,
     postMinutes: 25,
     sameDayEligible: true,
   },
   retainer: {
+    seatMinutes: 20,
     label: "Retainer",
     printMinutes: 45,
     postMinutes: 20,
     sameDayEligible: true,
   },
   surgical_guide: {
+    seatMinutes: 90,
     label: "Surgical guide",
     printMinutes: 40,
     postMinutes: 30,
     sameDayEligible: true,
   },
   denture: {
+    seatMinutes: 45,
     label: "Denture",
     printMinutes: 150,
     postMinutes: 60,
@@ -88,3 +96,19 @@ export function buildExtractionUserMessage(note: string): string {
 
 /** All times in the UI are shown in the practice's time zone. */
 export const PRACTICE_TIMEZONE = "America/Los_Angeles";
+
+/** Chairs in the practice, in display order. */
+export const CHAIRS = ["Chair 1", "Chair 2", "Chair 3"] as const;
+
+/** Clinic hours, in minutes after midnight (practice time). */
+export const CLINIC_OPEN_MIN = 8 * 60;
+export const CLINIC_CLOSE_MIN = 17 * 60;
+
+/** Booking grid step. */
+export const SLOT_STEP_MIN = 15;
+
+/** Minimum gap between an appliance being ready and the patient being seated. */
+export const SEAT_BUFFER_MIN = 10;
+
+/** How many days ahead to look for a valid slot. */
+export const SLOT_SEARCH_DAYS = 7;

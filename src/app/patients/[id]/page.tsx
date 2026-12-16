@@ -6,7 +6,8 @@ import { MIN_CONFIDENCE_TO_SHOW } from "@/lib/config";
 import { NoteBox } from "@/components/NoteBox";
 import { OpportunityCard } from "@/components/OpportunityCard";
 import { ReanalyzeButton } from "@/components/ReanalyzeButton";
-import { estimateQueue } from "@/lib/queue";
+import { SeatSection } from "@/components/SeatSection";
+import { loadBusy, loadReadyEstimates, seatInfo } from "@/lib/booking";
 
 export default function PatientPage({ params }: PageProps<"/patients/[id]">) {
   return (
@@ -36,15 +37,21 @@ async function PatientChart({ params }: { params: Promise<{ id: string }> }) {
     include: {
       notes: {
         orderBy: { createdAt: "desc" },
-        include: { opportunities: { orderBy: { confidence: "desc" }, include: { printJob: true } } },
+        include: {
+          opportunities: {
+            orderBy: { confidence: "desc" },
+            include: { printJob: { include: { appointment: true } } },
+          },
+        },
       },
     },
   });
   if (!patient) notFound();
 
-  // Ready-time estimates depend on everything else in the printer queue.
-  const activeJobs = await db.printJob.findMany({ where: { status: { not: "ready" } } });
-  const estimates = estimateQueue(activeJobs, new Date());
+  // Ready-time estimates depend on everything else in the printer queue,
+  // and free slots on everyone else's appointments.
+  const now = new Date();
+  const [estimates, busy] = await Promise.all([loadReadyEstimates(now), loadBusy(now)]);
 
   const allOpps = patient.notes.flatMap((n) => n.opportunities);
   const toReview = allOpps.filter((o) => o.status === "pending" && o.confidence >= MIN_CONFIDENCE_TO_SHOW);
@@ -89,23 +96,32 @@ async function PatientChart({ params }: { params: Promise<{ id: string }> }) {
             <Link href="/print-queue" className="text-blue-700 hover:underline">
               print queue
             </Link>
+            . Book the seat visit here; only slots the printer can make are accepted. See the{" "}
+            <Link href="/schedule" className="text-blue-700 hover:underline">
+              day schedule
+            </Link>
             .
           </p>
           <div className="grid gap-3">
-            {accepted.map((o) => (
-              <OpportunityCard
-                key={o.id}
-                opp={o}
-                job={
-                  o.printJob
-                    ? {
-                        status: o.printJob.status,
-                        readyAt: o.printJob.readyAt ?? estimates.get(o.printJob.id)?.readyAt ?? null,
-                      }
-                    : undefined
-                }
-              />
-            ))}
+            {accepted.map((o) => {
+              const job = o.printJob;
+              const info = job ? seatInfo(job, estimates, now) : null;
+              return (
+                <OpportunityCard
+                  key={o.id}
+                  opp={o}
+                  job={
+                    job
+                      ? { status: job.status, readyAt: job.readyAt ?? estimates.get(job.id) ?? null }
+                      : undefined
+                  }
+                >
+                  {job && info && (
+                    <SeatSection appointment={job.appointment} info={info} busy={busy} now={now} />
+                  )}
+                </OpportunityCard>
+              );
+            })}
           </div>
         </section>
       )}

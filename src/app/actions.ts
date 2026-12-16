@@ -5,6 +5,10 @@ import { db } from "@/lib/db";
 import { extractOpportunities } from "@/lib/extract";
 import { APPLIANCES, type ApplianceKey } from "@/lib/config";
 import { NEXT_STATUS } from "@/lib/queue";
+import { loadBusy, loadReadyEstimates, seatInfo, suggestSlot } from "@/lib/booking";
+import { checkSlot } from "@/lib/slots";
+import { atMinute, dayKey, fmtDay, isDayKey, minuteOfDay } from "@/lib/time";
+import { fmtTime } from "@/lib/format";
 
 // NOTE: no auth in this demo (out of scope per CLAUDE.md). A real PMS would
 // check the user's session and practice membership in every action.
@@ -143,6 +147,7 @@ export async function decideOpportunity(
   revalidatePath(`/patients/${opp.patientId}`);
   revalidatePath("/");
   revalidatePath("/print-queue");
+  revalidatePath("/schedule");
 }
 
 /** Move a print job to its next stage: queued -> printing -> wash & cure -> ready. */
@@ -169,5 +174,88 @@ export async function advancePrintJob(jobId: string): Promise<void> {
   });
 
   revalidatePath("/print-queue");
+  revalidatePath("/schedule");
   revalidatePath(`/patients/${job.patientId}`);
+}
+
+export type BookState =
+  | { status: "idle" }
+  | { status: "booked"; when: string }
+  | {
+      status: "rejected";
+      message: string;
+      suggestion: { chair: string; date: string; time: string; label: string } | null;
+    };
+
+const pad2 = (n: number) => String(n).padStart(2, "0");
+
+/**
+ * Book the visit that seats a printed appliance. Rejects any slot the printer
+ * can't make (or that clashes / is outside hours) and offers the next valid one.
+ */
+export async function bookSeatAppointment(
+  jobId: string,
+  _prev: BookState,
+  formData: FormData,
+): Promise<BookState> {
+  const chair = String(formData.get("chair") ?? "");
+  const date = String(formData.get("date") ?? "");
+  const time = String(formData.get("time") ?? "");
+  const tm = /^(\d{2}):(\d{2})$/.exec(time);
+  if (!isDayKey(date) || !tm) {
+    return { status: "rejected", message: "Pick a date and time.", suggestion: null };
+  }
+
+  const job = await db.printJob.findUnique({ where: { id: jobId }, include: { appointment: true } });
+  if (!job) return { status: "rejected", message: "Print job not found.", suggestion: null };
+  if (job.appointment) return { status: "rejected", message: "Already booked.", suggestion: null };
+
+  const now = new Date();
+  const [busy, estimates] = await Promise.all([loadBusy(now), loadReadyEstimates(now)]);
+  const info = seatInfo(job, estimates, now);
+  if (!info) return { status: "rejected", message: "Unknown appliance.", suggestion: null };
+
+  const start = atMinute(date, Number(tm[1]) * 60 + Number(tm[2]));
+  const problem = checkSlot({ chair, start, durationMin: info.durationMin }, busy, info.earliest);
+  if (problem) {
+    const s = suggestSlot(info, busy, chair);
+    return {
+      status: "rejected",
+      message: problem,
+      suggestion: s
+        ? {
+            chair: s.chair,
+            date: dayKey(s.start),
+            time: `${pad2(Math.floor(minuteOfDay(s.start) / 60))}:${pad2(minuteOfDay(s.start) % 60)}`,
+            label: `${s.chair}, ${dayKey(s.start) === dayKey(now) ? "today" : fmtDay(dayKey(s.start))} ${fmtTime(s.start)}`,
+          }
+        : null,
+    };
+  }
+
+  const label = job.appliance.replace(/_/g, " ");
+  await db.appointment.create({
+    data: {
+      patientId: job.patientId,
+      chair,
+      startsAt: start,
+      durationMin: info.durationMin,
+      title: `Seat ${label}`,
+      printJobId: job.id,
+    },
+  });
+
+  revalidatePath(`/patients/${job.patientId}`);
+  revalidatePath("/schedule");
+  revalidatePath("/");
+  return { status: "booked", when: start.toISOString() };
+}
+
+export async function cancelAppointment(appointmentId: string): Promise<void> {
+  const appt = await db.appointment.findUnique({ where: { id: appointmentId } });
+  if (!appt) return;
+  await db.appointment.delete({ where: { id: appointmentId } });
+  revalidatePath(`/patients/${appt.patientId}`);
+  revalidatePath("/schedule");
+  revalidatePath("/");
 }

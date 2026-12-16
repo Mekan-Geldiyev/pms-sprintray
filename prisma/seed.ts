@@ -3,6 +3,7 @@
 import "dotenv/config";
 import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
 import { PrismaClient } from "../src/generated/prisma/client";
+import { addDays, atMinute, dayKey } from "../src/lib/time";
 
 const db = new PrismaClient({
   adapter: new PrismaBetterSqlite3({ url: process.env.DATABASE_URL ?? "file:./dev.db" }),
@@ -126,6 +127,32 @@ const patients: SeedPatient[] = [
   },
 ];
 
+// Background chair schedule (non-print visits), relative to "today" in the
+// practice time zone: [day offset, chair, start "HH:MM", minutes, last name, title].
+const schedule: [number, string, string, number, string, string][] = [
+  [0, "Chair 1", "08:00", 60, "Raman", "Hygiene recall"],
+  [0, "Chair 1", "09:30", 30, "Kowalski", "Limited exam"],
+  [0, "Chair 1", "11:00", 60, "Brennan", "Denture consult"],
+  [0, "Chair 1", "13:30", 90, "Whitfield", "Implant consult"],
+  [0, "Chair 1", "15:30", 60, "Ibarra", "New patient exam"],
+  [0, "Chair 2", "08:30", 90, "Whitfield", "SRP quadrants 1-2"],
+  [0, "Chair 2", "10:30", 60, "Okafor", "Composite #12"],
+  [0, "Chair 2", "13:00", 120, "Reyes", "Buildup #19"],
+  [0, "Chair 2", "15:30", 45, "Lindqvist", "Hygiene recall"],
+  [0, "Chair 3", "08:00", 120, "Brennan", "Extraction #30"],
+  [0, "Chair 3", "10:30", 60, "Raman", "Whitening consult"],
+  [0, "Chair 3", "14:00", 90, "Kowalski", "Crown prep #20"],
+  [1, "Chair 1", "08:00", 60, "Okafor", "Hygiene recall"],
+  [1, "Chair 1", "10:00", 90, "Reyes", "Crown prep #19"],
+  [1, "Chair 2", "09:00", 60, "Ibarra", "Hygiene recall"],
+  [1, "Chair 3", "13:00", 60, "Whitfield", "Post-op check"],
+];
+
+function hhmm(s: string): number {
+  const [h, m] = s.split(":").map(Number);
+  return h * 60 + m;
+}
+
 function daysAgo(n: number): Date {
   const d = new Date();
   d.setDate(d.getDate() - n);
@@ -133,6 +160,7 @@ function daysAgo(n: number): Date {
 }
 
 async function main() {
+  await db.appointment.deleteMany();
   await db.printJob.deleteMany();
   await db.opportunity.deleteMany();
   await db.clinicalNote.deleteMany();
@@ -156,7 +184,20 @@ async function main() {
       },
     });
   }
-  console.log(`Seeded ${patients.length} synthetic patients.`);
+  const byLast = new Map((await db.patient.findMany()).map((p) => [p.lastName, p.id]));
+  const today = dayKey(new Date());
+  for (const [day, chair, start, durationMin, last, title] of schedule) {
+    await db.appointment.create({
+      data: {
+        patientId: byLast.get(last)!,
+        chair,
+        startsAt: atMinute(addDays(today, day), hhmm(start)),
+        durationMin,
+        title,
+      },
+    });
+  }
+  console.log(`Seeded ${patients.length} synthetic patients and ${schedule.length} appointments.`);
 }
 
 main()

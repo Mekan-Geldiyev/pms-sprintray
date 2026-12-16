@@ -21,6 +21,7 @@ model Patient {
   notes         ClinicalNote[]
   opportunities Opportunity[]
   printJobs     PrintJob[]
+  appointments  Appointment[]
 }
 
 model ClinicalNote {
@@ -76,6 +77,25 @@ model PrintJob {
   startedAt     DateTime?
   printDoneAt   DateTime?
   readyAt       DateTime?
+  appointment   Appointment?
 
   @@index([status, queuedAt])
+}
+
+// A block of chair time. Seat appointments deliver a printed appliance and
+// point at its print job; other appointments (hygiene, exams) are seeded so
+// the schedule looks like a real day.
+model Appointment {
+  id          String    @id @default(cuid())
+  patientId   String
+  patient     Patient   @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  chair       String
+  startsAt    DateTime
+  durationMin Int
+  title       String
+  printJobId  String?   @unique
+  printJob    PrintJob? @relation(fields: [printJobId], references: [id], onDelete: Cascade)
+  createdAt   DateTime  @default(now())
+
+  @@index([startsAt])
 }
