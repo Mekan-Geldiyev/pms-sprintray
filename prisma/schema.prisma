@@ -1,0 +1,57 @@
+// PrintChart data model. All patient data is synthetic (see prisma/seed.ts).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model Patient {
+  id            String          @id @default(cuid())
+  firstName     String
+  lastName      String
+  dateOfBirth   DateTime
+  phone         String
+  // Short chart summary shown on the patient page.
+  chartSummary  String
+  createdAt     DateTime        @default(now())
+  notes         ClinicalNote[]
+  opportunities Opportunity[]
+}
+
+model ClinicalNote {
+  id            String        @id @default(cuid())
+  patientId     String
+  patient       Patient       @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  body          String
+  author        String        @default("Dr. Demo")
+  createdAt     DateTime      @default(now())
+  // Set once the note has been run through extraction.
+  extractedAt   DateTime?
+  opportunities Opportunity[]
+}
+
+// A printable appliance Claude found in a clinical note.
+model Opportunity {
+  id          String       @id @default(cuid())
+  patientId   String
+  patient     Patient      @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  noteId      String
+  note        ClinicalNote @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  // One of the keys in APPLIANCES (src/lib/config.ts).
+  appliance   String
+  reason      String
+  // 0..1, as reported by the model.
+  confidence  Float
+  // Verbatim quote from the note that supports this opportunity.
+  sourceQuote String
+  // pending | accepted | dismissed
+  status      String       @default("pending")
+  createdAt   DateTime     @default(now())
+  decidedAt   DateTime?
+
+  @@index([patientId, status])
+}
