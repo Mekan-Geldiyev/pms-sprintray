@@ -1,0 +1,101 @@
+// PrintChart data model. All patient data is synthetic (see prisma/seed.ts).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Patient {
+  id            String          @id @default(cuid())
+  firstName     String
+  lastName      String
+  dateOfBirth   DateTime
+  phone         String
+  // Short chart summary shown on the patient page.
+  chartSummary  String
+  createdAt     DateTime        @default(now())
+  notes         ClinicalNote[]
+  opportunities Opportunity[]
+  printJobs     PrintJob[]
+  appointments  Appointment[]
+}
+
+model ClinicalNote {
+  id            String        @id @default(cuid())
+  patientId     String
+  patient       Patient       @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  body          String
+  author        String        @default("Dr. Demo")
+  createdAt     DateTime      @default(now())
+  // Set once the note has been run through extraction.
+  extractedAt   DateTime?
+  opportunities Opportunity[]
+}
+
+// A printable appliance Claude found in a clinical note.
+model Opportunity {
+  id          String       @id @default(cuid())
+  patientId   String
+  patient     Patient      @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  noteId      String
+  note        ClinicalNote @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  // One of the keys in APPLIANCES (src/lib/config.ts).
+  appliance   String
+  reason      String
+  // 0..1, as reported by the model.
+  confidence  Float
+  // Verbatim quote from the note that supports this opportunity.
+  sourceQuote String
+  // pending | accepted | dismissed
+  status      String       @default("pending")
+  createdAt   DateTime     @default(now())
+  decidedAt   DateTime?
+  printJob    PrintJob?
+
+  @@index([patientId, status])
+}
+
+// One appliance to make on the practice's (single) printer. Created when a
+// clinician accepts an opportunity.
+model PrintJob {
+  id            String      @id @default(cuid())
+  opportunityId String      @unique
+  opportunity   Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  patientId     String
+  patient       Patient     @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  appliance     String
+  // Copied from APPLIANCES at creation, so later table edits don't rewrite history.
+  printMinutes  Int
+  postMinutes   Int
+  // queued | printing | post_processing | ready
+  status        String      @default("queued")
+  queuedAt      DateTime    @default(now())
+  startedAt     DateTime?
+  printDoneAt   DateTime?
+  readyAt       DateTime?
+  appointment   Appointment?
+
+  @@index([status, queuedAt])
+}
+
+// A block of chair time. Seat appointments deliver a printed appliance and
+// point at its print job; other appointments (hygiene, exams) are seeded so
+// the schedule looks like a real day.
+model Appointment {
+  id          String    @id @default(cuid())
+  patientId   String
+  patient     Patient   @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  chair       String
+  startsAt    DateTime
+  durationMin Int
+  title       String
+  printJobId  String?   @unique
+  printJob    PrintJob? @relation(fields: [printJobId], references: [id], onDelete: Cascade)
+  createdAt   DateTime  @default(now())
+
+  @@index([startsAt])
+}
