@@ -36,6 +36,13 @@ All patient data is synthetic. There is no real PHI in this project.
 - **At-risk warnings**: if the queue slips after booking (a print runs long), the
   seat appointment turns red on the schedule and the patient page.
 
+- **Unscheduled treatment** (`/unscheduled`): accepted work with no seat appointment,
+  longest waiting first, with phone number, print status and the earliest valid slot.
+  Slots are handed out in list order so each row offers a different one, and **Book**
+  takes it in one click (re-checked on the server, so a stale suggestion can't
+  double-book). A count shows in the nav and on the patient list. This is the list an
+  after-hours voice agent would work through.
+
 Booking rules are pure functions in `src/lib/slots.ts`; clinic hours, chairs, seat
 durations and the buffer are in `src/lib/config.ts`. Run `npm test` for the unit
 tests (time zones, slot rules, queue estimates).
@@ -43,9 +50,10 @@ tests (time zones, slot rules, queue estimates).
 The extraction prompt and the appliance → print-time table are in one file:
 [`src/lib/config.ts`](src/lib/config.ts).
 
-## Not built yet (from CLAUDE.md)
+## Out of scope (from CLAUDE.md)
 
-The unscheduled-treatment list (accepted opportunities with no seat appointment).
+After-hours AI voice agent (would call the unscheduled list and book 24/7), real Cloud
+Design / RayWare integration, insurance and billing, imaging, auth, HIPAA infrastructure.
 
 ## Run it
 

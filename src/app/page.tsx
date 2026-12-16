@@ -25,7 +25,10 @@ async function PatientList() {
     orderBy: { lastName: "asc" },
     include: {
       _count: { select: { notes: true } },
-      opportunities: { where: { status: { in: ["pending", "accepted"] } }, select: { status: true } },
+      opportunities: {
+        where: { status: { in: ["pending", "accepted"] } },
+        select: { status: true, printJob: { select: { appointment: { select: { id: true } } } } },
+      },
     },
   });
 
@@ -47,12 +50,16 @@ async function PatientList() {
             <th className="px-4 py-2 font-medium">Notes</th>
             <th className="px-4 py-2 font-medium">To review</th>
             <th className="px-4 py-2 font-medium">Accepted</th>
+            <th className="px-4 py-2 font-medium">Unscheduled</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
           {patients.map((p) => {
             const pending = p.opportunities.filter((o) => o.status === "pending").length;
             const accepted = p.opportunities.filter((o) => o.status === "accepted").length;
+            const unscheduled = p.opportunities.filter(
+              (o) => o.status === "accepted" && !o.printJob?.appointment,
+            ).length;
             return (
               <tr key={p.id} className="hover:bg-slate-50">
                 <td className="px-4 py-2">
@@ -64,6 +71,7 @@ async function PatientList() {
                 <td className="px-4 py-2 text-slate-600">{p._count.notes}</td>
                 <td className="px-4 py-2">{pending > 0 ? <Badge tone="amber">{pending}</Badge> : "—"}</td>
                 <td className="px-4 py-2">{accepted > 0 ? <Badge tone="green">{accepted}</Badge> : "—"}</td>
+                <td className="px-4 py-2">{unscheduled > 0 ? <Badge tone="amber">{unscheduled}</Badge> : "—"}</td>
               </tr>
             );
           })}

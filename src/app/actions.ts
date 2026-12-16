@@ -148,6 +148,7 @@ export async function decideOpportunity(
   revalidatePath("/");
   revalidatePath("/print-queue");
   revalidatePath("/schedule");
+  revalidatePath("/unscheduled");
 }
 
 /** Move a print job to its next stage: queued -> printing -> wash & cure -> ready. */
@@ -175,6 +176,7 @@ export async function advancePrintJob(jobId: string): Promise<void> {
 
   revalidatePath("/print-queue");
   revalidatePath("/schedule");
+  revalidatePath("/unscheduled");
   revalidatePath(`/patients/${job.patientId}`);
 }
 
@@ -247,6 +249,7 @@ export async function bookSeatAppointment(
 
   revalidatePath(`/patients/${job.patientId}`);
   revalidatePath("/schedule");
+  revalidatePath("/unscheduled");
   revalidatePath("/");
   return { status: "booked", when: start.toISOString() };
 }
@@ -257,5 +260,6 @@ export async function cancelAppointment(appointmentId: string): Promise<void> {
   await db.appointment.delete({ where: { id: appointmentId } });
   revalidatePath(`/patients/${appt.patientId}`);
   revalidatePath("/schedule");
+  revalidatePath("/unscheduled");
   revalidatePath("/");
 }

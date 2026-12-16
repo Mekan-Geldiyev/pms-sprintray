@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 import { Geist, Geist_Mono } from "next/font/google";
+import { UnscheduledCount } from "@/components/UnscheduledCount";
 import "./globals.css";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
@@ -29,6 +31,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               </Link>
               <Link href="/print-queue" className="text-sm text-slate-600 hover:text-slate-900">
                 Print queue
+              </Link>
+              <Link href="/unscheduled" className="text-sm text-slate-600 hover:text-slate-900">
+                Unscheduled
+                <Suspense fallback={null}>
+                  <UnscheduledCount />
+                </Suspense>
               </Link>
             </nav>
             <span className="rounded bg-amber-100 px-2 py-0.5 text-xs text-amber-900">
