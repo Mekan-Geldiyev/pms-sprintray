@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { Geist, Geist_Mono } from "next/font/google";
 import { UnscheduledCount } from "@/components/UnscheduledCount";
+import { ResetDemoButton } from "@/components/ResetDemoButton";
 import "./globals.css";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
@@ -39,9 +40,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                 </Suspense>
               </Link>
             </nav>
-            <span className="rounded bg-amber-100 px-2 py-0.5 text-xs text-amber-900">
-              Demo: synthetic patients only
-            </span>
+            <div className="flex items-center gap-3">
+              <span className="rounded bg-amber-100 px-2 py-0.5 text-xs text-amber-900">
+                Demo: synthetic patients only
+              </span>
+              <ResetDemoButton />
+            </div>
           </div>
         </header>
         <main className="mx-auto w-full max-w-5xl flex-1 px-6 py-8">{children}</main>

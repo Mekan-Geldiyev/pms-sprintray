@@ -9,6 +9,9 @@ import { ReanalyzeButton } from "@/components/ReanalyzeButton";
 import { SeatSection } from "@/components/SeatSection";
 import { loadBusy, loadReadyEstimates, seatInfo } from "@/lib/booking";
 
+// Note extraction calls the Claude API from a Server Action on this page.
+export const maxDuration = 60;
+
 export default function PatientPage({ params }: PageProps<"/patients/[id]">) {
   return (
     <div className="space-y-6">

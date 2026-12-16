@@ -67,6 +67,12 @@ export function totalMinutes(key: ApplianceKey): number {
 /** Model used for note extraction. */
 export const EXTRACTION_MODEL = "claude-opus-5-5";
 
+/**
+ * The demo has no login, so cap how many notes can be sent to the Claude API
+ * per hour across the whole app. Protects the API key on a public link.
+ */
+export const EXTRACTION_HOURLY_LIMIT = 30;
+
 /** Opportunities below this confidence are hidden by default in the UI. */
 export const MIN_CONFIDENCE_TO_SHOW = 0.3;
 

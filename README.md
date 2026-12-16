@@ -55,19 +55,42 @@ The extraction prompt and the appliance → print-time table are in one file:
 After-hours AI voice agent (would call the unscheduled list and book 24/7), real Cloud
 Design / RayWare integration, insurance and billing, imaging, auth, HIPAA infrastructure.
 
-## Run it
+## Run it locally
+
+Needs Node 20+ and a Postgres database (a local server, Docker, or a free Neon branch).
 
 ```bash
 npm install
-cp .env.example .env    # then set ANTHROPIC_API_KEY
-npm run db:setup        # create the SQLite DB and seed synthetic patients
+cp .env.example .env    # set DATABASE_URL and ANTHROPIC_API_KEY
+npm run db:setup        # create tables and seed the synthetic practice
 npm run dev
 ```
 
-`npm run db:setup` can be re-run at any time; the seed clears and re-creates the demo data,
-including today's and tomorrow's appointments (re-run it on a new day for a fresh schedule).
+`npm run db:setup` can be re-run at any time; it replaces all data with fresh demo data
+for today. The **Reset demo data** button in the header does the same from the app.
+
+`npm test` runs the unit tests (time zones, booking rules, queue estimates).
+
+## Deploy to Vercel
+
+1. Import the GitHub repo into Vercel (framework: Next.js, defaults are fine).
+2. In the project, open **Storage** and add a **Neon** Postgres database. This sets
+   `DATABASE_URL` (pooled) and `DATABASE_URL_UNPOOLED` (direct) for you. Using your own
+   Neon project instead? Set `DATABASE_URL` to the pooled string and
+   `DATABASE_URL_UNPOOLED` to the direct one, both with `?sslmode=require`.
+3. Add `ANTHROPIC_API_KEY` under **Settings → Environment Variables**.
+4. Deploy. `vercel.json` runs `npm run vercel-build`, which creates the tables, seeds
+   the demo practice **only if the database is empty**, then builds. Redeploys keep data.
+
+**Demo safeguards.** There's no login, so anyone with the link can use the app.
+Extraction is capped at 30 notes per hour across the whole app
+(`EXTRACTION_HOURLY_LIMIT` in `src/lib/config.ts`) to protect the API key, and notes
+are capped at 8,000 characters. The seeded schedule is for the day it was seeded; press
+**Reset demo data** before a demo to load today's schedule.
 
 ## Stack
 
-Next.js 16 (App Router, Cache Components) + TypeScript, Tailwind, Prisma 7 with SQLite
-(better-sqlite3 driver adapter), Anthropic TypeScript SDK with structured outputs (Zod).
+Next.js 16 (App Router, Cache Components) + TypeScript, Tailwind, Prisma 7 with Postgres
+(`pg` driver adapter; Neon in production), Anthropic TypeScript SDK with structured
+outputs (Zod). Started on SQLite per the original plan; moved to Postgres because
+Vercel's serverless functions can't keep a SQLite file between requests.

@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { extractOpportunities } from "@/lib/extract";
-import { APPLIANCES, type ApplianceKey } from "@/lib/config";
+import { APPLIANCES, EXTRACTION_HOURLY_LIMIT, type ApplianceKey } from "@/lib/config";
+import { seedDemo } from "@/lib/demo-seed";
 import { NEXT_STATUS } from "@/lib/queue";
 import { loadBusy, loadReadyEstimates, seatInfo, suggestSlot } from "@/lib/booking";
 import { checkSlot } from "@/lib/slots";
@@ -19,6 +20,16 @@ export type AnalyzeNoteState =
   | { status: "done"; found: number; droppedUnquoted: number };
 
 const MAX_NOTE_CHARS = 8000;
+
+/** Null if another extraction is allowed right now, else a message. */
+async function extractionLimitReached(): Promise<string | null> {
+  const recent = await db.clinicalNote.count({
+    where: { extractedAt: { gte: new Date(Date.now() - 60 * 60_000) } },
+  });
+  return recent >= EXTRACTION_HOURLY_LIMIT
+    ? `Demo limit reached (${EXTRACTION_HOURLY_LIMIT} extractions per hour). Try again later.`
+    : null;
+}
 
 export async function analyzeNote(
   patientId: string,
@@ -36,6 +47,12 @@ export async function analyzeNote(
 
   // Save the note first so it is kept even if extraction fails.
   const note = await db.clinicalNote.create({ data: { patientId, body } });
+
+  const limited = await extractionLimitReached();
+  if (limited) {
+    revalidatePath(`/patients/${patientId}`);
+    return { status: "error", message: `Note saved, but not analyzed. ${limited}` };
+  }
 
   const result = await extractOpportunities(body);
   if (!result.ok) {
@@ -68,6 +85,9 @@ export async function analyzeNote(
 export async function reanalyzeNote(noteId: string): Promise<{ error?: string }> {
   const note = await db.clinicalNote.findUnique({ where: { id: noteId } });
   if (!note) return { error: "Note not found." };
+
+  const limited = await extractionLimitReached();
+  if (limited) return { error: limited };
 
   const result = await extractOpportunities(note.body);
   if (!result.ok) return { error: result.error };
@@ -262,4 +282,10 @@ export async function cancelAppointment(appointmentId: string): Promise<void> {
   revalidatePath("/schedule");
   revalidatePath("/unscheduled");
   revalidatePath("/");
+}
+
+/** Wipe everything and reload the synthetic demo practice for today. */
+export async function resetDemo(): Promise<void> {
+  await seedDemo(db);
+  revalidatePath("/", "layout");
 }
